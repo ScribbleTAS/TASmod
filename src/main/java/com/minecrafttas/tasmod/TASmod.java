@@ -36,8 +36,8 @@ import com.minecrafttas.tasmod.ktrng.GlobalRNG;
 import com.minecrafttas.tasmod.ktrng.builtin.MathRNG;
 import com.minecrafttas.tasmod.ktrng.builtin.SquidRNG;
 import com.minecrafttas.tasmod.ktrng.builtin.WorldSeedRNG;
-import com.minecrafttas.tasmod.ktrng.events.KillTheRNGMonitor;
 import com.minecrafttas.tasmod.ktrng.handlers.UUIDHandler;
+import com.minecrafttas.tasmod.ktrng.monitor.KillTheRNGMonitor;
 import com.minecrafttas.tasmod.playback.PlaybackControllerServer;
 import com.minecrafttas.tasmod.playback.metadata.builtin.StartpositionMetadataExtension;
 import com.minecrafttas.tasmod.registries.TASmodAPIRegistry;
@@ -117,7 +117,7 @@ public class TASmod implements ModInitializer, EventServerStart, EventServerInit
 
 	public static SquidRNG squidRNG = new SquidRNG(0L);
 
-	public static KillTheRNGMonitor debugRand = new KillTheRNGMonitor();
+	public static KillTheRNGMonitor killTheRNGMonitor = new KillTheRNGMonitor();
 
 	public static UUIDHandler uuidHandler;
 
@@ -153,7 +153,7 @@ public class TASmod implements ModInitializer, EventServerStart, EventServerInit
 		EventListenerRegistry.register(ticksyncServer);
 		EventListenerRegistry.register(tickratechanger);
 		//		EventListenerRegistry.register(ktrngHandler);
-		EventListenerRegistry.register(debugRand);
+		EventListenerRegistry.register(killTheRNGMonitor);
 
 		// Register packet handlers
 		LOGGER.info(LoggerMarkers.Networking, "Registering network handlers");
