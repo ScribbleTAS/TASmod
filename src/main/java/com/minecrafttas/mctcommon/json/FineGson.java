@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -13,6 +12,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.internal.ConstructorConstructor;
 import com.google.gson.reflect.TypeToken;
+import com.minecrafttas.tasmod.util.JsonUtils;
 
 /**
  * A fine grained gson replacement
@@ -29,6 +29,7 @@ public class FineGson {
 		this.gsonInstance = gsonInstance;
 	}
 
+	@SuppressWarnings("unchecked")
 	public void registerTypeAdapter(Class<?> type) {
 		if (type.isAnnotationPresent(FineMultiTarget.class)) {
 			List<Class<?>> classes = Arrays.asList(type.getDeclaredClasses());
@@ -42,18 +43,11 @@ public class FineGson {
 			}
 			FineTarget fineTargetAnnotation = type.getAnnotation(FineTarget.class);
 			Class<?> targetType = fineTargetAnnotation.value();
-			FineTypeAdapter adapter;
-
-			try {
-				adapter = (FineTypeAdapter) type.newInstance();
-			} catch (InstantiationException | IllegalAccessException e) {
-				throw new RuntimeException(String.format("Failed to instantiate type adapter %s", type.getName()), e);
-			}
-			registerTypeAdapter(targetType, adapter);
+			registerTypeAdapter(targetType, (Class<? extends FineTypeAdapter>) type);
 		}
 	}
 
-	public void registerTypeAdapter(Class<?> type, FineTypeAdapter adapter) {
+	public void registerTypeAdapter(Class<?> type, Class<? extends FineTypeAdapter> adapter) {
 		typeAdapters.put(type, adapter);
 	}
 
@@ -68,17 +62,19 @@ public class FineGson {
 		if (!typeAdapters.containsKey(type))
 			return gsonInstance.toJsonTree(obj);
 
-		FineTypeAdapter adapter = typeAdapters.get(type);
-		JsonElement out = adapter.serialize(obj, this, type);
+		Class<? extends FineTypeAdapter> adapter = typeAdapters.get(type);
+		return serialize(obj, type, adapter);
+	}
 
-		Class<?> superclass = type.getSuperclass();
-		if (superclass != Object.class) {
-			JsonObject superObject = serialize(obj, superclass).getAsJsonObject();
+	public JsonElement serialize(Object obj, Class<?> type, Class<? extends FineTypeAdapter> adapterClass) {
+		FineTypeAdapter adapter = constructNew(adapterClass);
+		JsonElement out = adapter.serialize(obj, this);
+
+		Class<? extends FineTypeAdapter> superAdapterClass = adapter.getSuperTypeAdapter(this);
+		if (superAdapterClass != null) {
 			JsonObject jsonObj = out.getAsJsonObject();
-			for (Entry<String, JsonElement> objects : superObject.entrySet()) {
-				jsonObj.add(objects.getKey(), objects.getValue());
-			}
-			out = jsonObj;
+			JsonObject superObj = serialize(obj, type, superAdapterClass).getAsJsonObject();
+			out = JsonUtils.mergeJsonObjects(jsonObj, superObj);
 		}
 
 		return out;
@@ -87,21 +83,25 @@ public class FineGson {
 	public Object deserialize(JsonElement element, Class<?> type) {
 		if (!typeAdapters.containsKey(type))
 			return gsonInstance.fromJson(element, type);
-		Object obj = constructNew(type);
-		return deserialize(element, type, obj);
+		return deserialize(element, constructNew(type));
 	}
 
-	public Object deserialize(JsonElement element, Class<?> type, Object existing) {
+	public Object deserialize(JsonElement element, Object existing) {
+		Class<?> type = existing.getClass();
 		if (!typeAdapters.containsKey(type))
 			return gsonInstance.fromJson(element, type);
 
-		FineTypeAdapter adapter = typeAdapters.get(type);
-		Object out = adapter.deserialize(element, type, this, existing);
+		Class<? extends FineTypeAdapter> adapterClass = typeAdapters.get(type);
+		return deserialize(element, adapterClass, existing);
+	}
 
-		Class<?> superclass = type.getSuperclass();
-		if (superclass != Object.class) {
-			FineTypeAdapter superadapter = typeAdapters.get(superclass);
-			out = superadapter.deserialize(element, superclass, this, out);
+	public Object deserialize(JsonElement element, Class<? extends FineTypeAdapter> adapterClass, Object existing) {
+		FineTypeAdapter adapter = constructNew(adapterClass);
+		Object out = adapter.deserialize(element, existing, this);
+
+		Class<? extends FineTypeAdapter> superAdapterClass = adapter.getSuperTypeAdapter(this);
+		if (superAdapterClass != null) {
+			out = deserialize(element, superAdapterClass, out);
 		}
 		return out;
 	}
@@ -110,11 +110,11 @@ public class FineGson {
 		return gsonInstance;
 	}
 
-	public Map<Class<?>, FineTypeAdapter> getTypeAdapters() {
+	public Map<Class<?>, Class<? extends FineTypeAdapter>> getTypeAdapters() {
 		return typeAdapters;
 	}
 
-	private class TypeAdapterMap extends HashMap<Class<?>, FineTypeAdapter> {
+	private class TypeAdapterMap extends HashMap<Class<?>, Class<? extends FineTypeAdapter>> {
 
 		@Override
 		public boolean containsKey(Object key) {
@@ -122,11 +122,11 @@ public class FineGson {
 		}
 
 		@Override
-		public FineTypeAdapter get(Object key) {
+		public Class<? extends FineTypeAdapter> get(Object key) {
 			Class<?> classKey = (Class<?>) key;
 			if (classKey.isAnonymousClass()) {
-				for (FineTypeAdapter adapter : values()) {
-					FineTarget fineTargetAnnotation = adapter.getClass().getAnnotation(FineTarget.class);
+				for (Class<? extends FineTypeAdapter> adapter : values()) {
+					FineTarget fineTargetAnnotation = adapter.getAnnotation(FineTarget.class);
 					if (fineTargetAnnotation == null)
 						continue;
 					Class<?> enclosingType = fineTargetAnnotation.enclosingclazz();

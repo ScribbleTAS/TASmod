@@ -18,7 +18,7 @@ import com.google.gson.JsonObject;
 import com.minecrafttas.mctcommon.json.FineGson;
 import com.minecrafttas.tasmod.savestates.exceptions.SavestateException;
 import com.minecrafttas.tasmod.savestates.storage.SavestateStorageExtensionBase;
-import com.minecrafttas.tasmod.savestates.typeadapters.BlockPosTypeAdapterFactory;
+import com.minecrafttas.tasmod.savestates.typeadapters.BlockPosTypeAdapter;
 import com.minecrafttas.tasmod.savestates.typeadapters.EntityAITypeAdapters;
 import com.minecrafttas.tasmod.savestates.typeadapters.EntityClassTypeAdapterFactory;
 import com.minecrafttas.tasmod.savestates.typeadapters.EntityLivingTypeAdapter;
@@ -37,6 +37,7 @@ import net.minecraft.entity.ai.EntityAITasks.EntityAITaskEntry;
 import net.minecraft.item.Item;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldServer;
 
 public class EntityAiTaskStorage extends SavestateStorageExtensionBase {
@@ -58,9 +59,6 @@ public class EntityAiTaskStorage extends SavestateStorageExtensionBase {
 						new EntityClassTypeAdapterFactory()
 						)
 //				.registerTypeAdapter(EntityAINearestAttackableTarget.class, new EntityAINearestAttackableTargetTypeAdapter())
-				.registerTypeAdapterFactory(
-						new BlockPosTypeAdapterFactory()
-						)
 				.registerTypeAdapter(EntityLivingTypeAdapter.class, new EntityLivingTypeAdapter())
 				.setExclusionStrategies(new ExclusionStrategy() {
 					
@@ -83,7 +81,8 @@ public class EntityAiTaskStorage extends SavestateStorageExtensionBase {
 
 		fgson = new FineGson(gsonInstance);
 		fgson.registerTypeAdapter(EntityAITypeAdapters.class);
-		fgson.registerTypeAdapter(Item.class, new ItemTypeAdapter());
+		fgson.registerTypeAdapter(Item.class, ItemTypeAdapter.class);
+		fgson.registerTypeAdapter(BlockPos.class, BlockPosTypeAdapter.class);
 	}
 
 	@Override
@@ -204,7 +203,7 @@ public class EntityAiTaskStorage extends SavestateStorageExtensionBase {
 				}
 
 				createNew = false;
-				vanillaEntry.action = (EntityAIBase) fgson.deserialize(jsonEntry.get("action"), vanillaAction.getClass(), vanillaAction);
+				vanillaEntry.action = (EntityAIBase) fgson.deserialize(jsonEntry.get("action"), vanillaAction);
 				vanillaEntry.using = using;
 				out.add(vanillaEntry);
 				break;
@@ -219,7 +218,7 @@ public class EntityAiTaskStorage extends SavestateStorageExtensionBase {
 				continue;
 			EntityAIBase action = JsonUtils.constructNew(clazz);
 			try {
-				action = (EntityAIBase) fgson.deserialize(jsonEntry.get("action"), action.getClass(), action);
+				action = (EntityAIBase) fgson.deserialize(jsonEntry.get("action"), action);
 			} catch (Exception e) {
 				e.printStackTrace();
 				continue;

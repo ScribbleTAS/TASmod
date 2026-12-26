@@ -112,8 +112,8 @@ public class EntityAITypeAdapters {
 		}
 
 		@Override
-		public JsonElement serialize(Object obj, FineGson fineJson, Class<?> clazz) throws RuntimeException {
-			return super.serialize(obj, fineJson, EntityAIAttackMelee.class);
+		public JsonElement serialize(Object obj, FineGson fineJson) throws RuntimeException {
+			return fineJson.serialize(obj, EntityAIAttackMelee.class);
 		}
 	}
 
@@ -185,7 +185,7 @@ public class EntityAITypeAdapters {
 					out.add(fgson.serialize(item, Item.class));
 				}
 				return out;
-			}, (elem, fgson) -> {
+			}, (elem, obj, fgson) -> {
 				Set<Item> out = new HashSet<>();
 				JsonArray in = elem.getAsJsonArray();
 				for (JsonElement element : in) {

@@ -23,6 +23,13 @@ public class FineField {
 		this.deserializer = deserializer;
 	}
 
+	public FineField(String name, FineTypeAdapter adapter) {
+		this.name = name;
+		this.mode = FineMode.CUSTOM;
+		this.serializer = adapter;
+		this.deserializer = adapter;
+	}
+
 	public static enum FineMode {
 		FINE,
 		EXCLUDED,
@@ -42,17 +49,17 @@ public class FineField {
 		return serializer.serialize(obj, fgson);
 	}
 
-	public Object deserialize(JsonElement element, FineGson fgson) {
-		return deserializer.deserialize(element, fgson);
+	public Object deserialize(JsonElement element, FineGson fgson, Object obj) {
+		return deserializer.deserialize(element, obj, fgson);
 	}
 
 	@FunctionalInterface
 	public static interface FineSerializer {
-		public JsonElement serialize(Object obj, FineGson fgson);
+		public JsonElement serialize(Object obj, FineGson fineGson);
 	}
 
 	@FunctionalInterface
 	public static interface FineDeserializer {
-		public Object deserialize(JsonElement element, FineGson fgson);
+		public Object deserialize(JsonElement element, Object obj, FineGson fineGson);
 	}
 }

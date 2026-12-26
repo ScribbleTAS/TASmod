@@ -10,13 +10,13 @@ import net.minecraft.item.Item;
 public class ItemTypeAdapter extends FineTypeAdapter {
 
 	@Override
-	public JsonElement serialize(Object obj, FineGson fineJson, Class<?> clazz) throws RuntimeException {
+	public JsonElement serialize(Object obj, FineGson fineGson) throws RuntimeException {
 		Item value = (Item) obj;
 		return new JsonPrimitive(Item.getIdFromItem(value));
 	}
 
 	@Override
-	public Object deserialize(JsonElement element, Class<?> clazz, FineGson fineJson, Object existing) {
+	public Object deserialize(JsonElement element, Object existing, FineGson fineGson) {
 		JsonPrimitive value = element.getAsJsonPrimitive();
 		return Item.getItemById(value.getAsInt());
 	}

@@ -3,6 +3,7 @@ package com.minecrafttas.mctcommon.json;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,14 +12,16 @@ import com.minecrafttas.mctcommon.json.FineField.FineMode;
 import com.minecrafttas.mctcommon.json.FineField.FineSerializer;
 import com.minecrafttas.tasmod.util.JsonUtils;
 
-public abstract class FineTypeAdapter {
+public abstract class FineTypeAdapter implements FineSerializer, FineDeserializer {
 
 	private final List<FineField> fineFields = new ArrayList<>();
 
-	private final List<FineField> additionalFields = new ArrayList<>();
-
 	public void register(String name, FineMode mode) {
 		register(new FineField(name, mode));
+	}
+
+	public void register(String name, FineTypeAdapter adapter) {
+		register(new FineField(name, adapter));
 	}
 
 	public void register(String name, FineSerializer customSerializer, FineDeserializer customDeserializer) {
@@ -29,22 +32,19 @@ public abstract class FineTypeAdapter {
 		this.fineFields.add(field);
 	}
 
-	public void registerAdditional(String name, FineSerializer customSerializer, FineDeserializer customDeserializer) {
-		this.additionalFields.add(new FineField(name, customSerializer, customDeserializer));
-	}
-
-	public JsonElement serialize(Object obj, FineGson fineJson) throws RuntimeException {
-		Class<?> clazz = obj.getClass();
-		return serialize(obj, fineJson, clazz);
-	}
-
-	public JsonElement serialize(Object obj, FineGson fineJson, Class<?> clazz) throws RuntimeException {
+	@Override
+	public JsonElement serialize(Object obj, FineGson fineGson) throws RuntimeException {
+		Class<?> clazz = getTargetClass();
 		JsonObject out = new JsonObject();
 
 		List<Field> clazzFields = getFieldList(clazz);
 
 		if (clazzFields.size() != fineFields.size()) {
-			throw new RuntimeException(String.format("Can't serialize %s: The field count differs: %s!=%s", clazz.getSimpleName(), clazzFields.size(), fineFields.size()));
+			List<String> clazzFieldNames = clazzFields.stream().map(e -> e.getName()).collect(Collectors.toList());
+			List<String> fineFieldNames = fineFields.stream().map(e -> e.getName()).collect(Collectors.toList());
+			List<String> diffList = getDifference(clazzFieldNames, fineFieldNames);
+			List<String> diffList2 = getDifference(fineFieldNames, clazzFieldNames);
+			throw new RuntimeException(String.format("Can't serialize %s: The field count differs: %s!=%s\nMissing in clazz:\n%s\nMissing in fields:\n%s", clazz.getSimpleName(), clazzFields.size(), fineFields.size(), diffList.stream().collect(Collectors.joining("\n")), diffList2.stream().collect(Collectors.joining("\n"))));
 		}
 
 		for (int i = 0; i < clazzFields.size(); i++) {
@@ -64,13 +64,13 @@ public abstract class FineTypeAdapter {
 //			System.out.println(String.format("[%s|%s] Serializing field %s (%s)", obj.getClass().getSimpleName(), clazz.getSimpleName(), field.getName(), fieldName));
 			switch (fineField.getMode()) {
 				case CUSTOM:
-					out.add(fieldName, fineField.serialize(fieldValue, fineJson));
+					out.add(fieldName, fineField.serialize(fieldValue, fineGson));
 					break;
 				case FINE:
-					out.add(fieldName, fineJson.serialize(fieldValue));
+					out.add(fieldName, fineGson.serialize(fieldValue));
 					break;
 				case GSON:
-					out.add(fieldName, fineJson.getGsonInstance().toJsonTree(fieldValue));
+					out.add(fieldName, fineGson.getGsonInstance().toJsonTree(fieldValue));
 					break;
 
 				case EXCLUDED:
@@ -79,18 +79,23 @@ public abstract class FineTypeAdapter {
 			}
 		}
 
-		for (FineField fineField : additionalFields) {
-			out.add(fineField.getName(), fineField.serialize(null, fineJson));
-		}
 		return out;
 	}
 
-	public Object deserialize(JsonElement element, Class<?> clazz, FineGson fineJson) {
-		Object existing = FineGson.constructNew(clazz);
-		return deserialize(element, clazz, fineJson, existing);
+	public List<String> getDifference(List<String> firstList, List<String> secondList) {
+		List<String> diffList = firstList.stream().filter(e -> !secondList.contains(e)).collect(Collectors.toList());
+		return diffList;
 	}
 
-	public Object deserialize(JsonElement element, Class<?> clazz, FineGson fineJson, Object obj) {
+	public Object deserialize(JsonElement element, FineGson fgson) {
+		Class<?> clazz = getTargetClass();
+		Object existing = FineGson.constructNew(clazz);
+		return deserialize(element, existing, fgson);
+	}
+
+	@Override
+	public Object deserialize(JsonElement element, Object existing, FineGson fgson) {
+		Class<?> clazz = getTargetClass();
 		List<Field> clazzFields = getFieldList(clazz);
 
 		if (clazzFields.size() != fineFields.size()) {
@@ -102,6 +107,7 @@ public abstract class FineTypeAdapter {
 		for (int i = 0; i < clazzFields.size(); i++) {
 			Field field = clazzFields.get(i);
 			field.setAccessible(true);
+			Class<?> fieldClass = field.getType();
 			FineField fineField = fineFields.get(i);
 			String fieldName = fineField.getName();
 			JsonElement fieldElement = elementObj.get(fieldName);
@@ -110,13 +116,13 @@ public abstract class FineTypeAdapter {
 			Object fieldValue = null;
 			switch (fineField.getMode()) {
 				case CUSTOM:
-					fieldValue = fineField.deserialize(fieldElement, fineJson);
+					fieldValue = fineField.deserialize(fieldElement, fgson, existing);
 					break;
 				case FINE:
-					fieldValue = fineJson.deserialize(fieldElement, field.getType());
+					fieldValue = fgson.deserialize(fieldElement, field.getType());
 					break;
 				case GSON:
-					fieldValue = fineJson.getGsonInstance().fromJson(fieldElement, field.getType());
+					fieldValue = fgson.getGsonInstance().fromJson(fieldElement, field.getType());
 					break;
 
 				case EXCLUDED:
@@ -125,13 +131,13 @@ public abstract class FineTypeAdapter {
 			}
 			if (fieldValue != null) {
 				try {
-					field.set(obj, fieldValue);
+					field.set(existing, fieldValue);
 				} catch (IllegalArgumentException | IllegalAccessException e) {
 					e.printStackTrace();
 				}
 			}
 		}
-		return obj;
+		return existing;
 	}
 
 	protected Object constructNew(Class<?> clazz) {
@@ -154,5 +160,26 @@ public abstract class FineTypeAdapter {
 				fields.add(field);
 		}
 		return fields;
+	}
+
+	/**
+	 * @param fineGson 
+	 * @return true if the any superclass should also be serialized/deserialized
+	 */
+	public Class<? extends FineTypeAdapter> getSuperTypeAdapter(FineGson fineGson) {
+		Class<?> targetClass = getTargetClass();
+		Class<?> supertargetClass = targetClass.getSuperclass();
+		if (supertargetClass != Object.class)
+			return fineGson.getTypeAdapters().get(supertargetClass);
+
+		return null;
+	}
+
+	public Class<?> getTargetClass() {
+		FineTarget target = this.getClass().getAnnotation(FineTarget.class);
+		if (target != null) {
+			return target.value();
+		}
+		throw new RuntimeException("FineTypeAdapter doesn't have a target");
 	}
 }

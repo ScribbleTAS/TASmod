@@ -15,6 +15,10 @@ import com.minecrafttas.mctcommon.json.FineGson;
 import com.minecrafttas.mctcommon.json.FineMultiTarget;
 import com.minecrafttas.mctcommon.json.FineTarget;
 import com.minecrafttas.mctcommon.json.FineTypeAdapter;
+import com.minecrafttas.tasmod.savestates.typeadapters.BlockPosTypeAdapter;
+
+import mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSuperClassAdapter;
+import net.minecraft.util.math.BlockPos;
 
 class FineGsonTest {
 
@@ -23,12 +27,13 @@ class FineGsonTest {
 		private String lol = "Laughing out loud";
 		private TestSubClass subClass = new TestSubClass();
 		private boolean excluded = false;
+		private BlockPos pos = new BlockPos(3, 3, 3);
 
 		@Override
 		public boolean equals(Object obj) {
 			if (obj instanceof TestClass) {
 				TestClass other = (TestClass) obj;
-				return index == other.index && lol.equals(other.lol) && subClass.equals(other.subClass) && excluded == other.excluded && bot == other.bot && evil.equals(evil);
+				return index == other.index && lol.equals(other.lol) && subClass.equals(other.subClass) && excluded == other.excluded && bot == other.bot && evil.equals(other.evil) && pos.equals(other.pos);
 			}
 			return super.equals(obj);
 		}
@@ -60,13 +65,14 @@ class FineGsonTest {
 			register("lol", FineMode.GSON);
 			register("subClass", FineMode.FINE);
 			register("excluded", FineMode.EXCLUDED);
+			register("pos", FineMode.FINE);
 		}
 
 		@FineTarget(TestSuperClass.class)
 		public static class TestSuperClassAdapter extends FineTypeAdapter {
 			public TestSuperClassAdapter() {
 				register("bot", FineMode.FINE);
-				register("evil", (obj, fgson) -> new JsonPrimitive(((String) obj).toUpperCase()), (element, fgson) -> element.toString());
+				register("evil", (obj, fgson) -> new JsonPrimitive(((String) obj).toUpperCase()), (element, obj, fgson) -> element.getAsString());
 			}
 		}
 
@@ -83,9 +89,10 @@ class FineGsonTest {
 		TestClass test = new TestClass();
 
 		FineGson fgson = new FineGson(new GsonBuilder().setPrettyPrinting().create());
-		fgson.registerTypeAdapter(TestClass.class, new TestClassTypeAdapter());
-		fgson.registerTypeAdapter(TestSubClass.class, new mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSubClassAdapter());
-		fgson.registerTypeAdapter(TestSuperClass.class, new mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSuperClassAdapter());
+		fgson.registerTypeAdapter(TestClass.class, TestClassTypeAdapter.class);
+		fgson.registerTypeAdapter(TestSubClass.class, mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSubClassAdapter.class);
+		fgson.registerTypeAdapter(TestSuperClass.class, mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSuperClassAdapter.class);
+		fgson.registerTypeAdapter(BlockPos.class, BlockPosTypeAdapter.class);
 
 		JsonObject actual = fgson.serialize(test).getAsJsonObject();
 
@@ -95,6 +102,7 @@ class FineGsonTest {
 		JsonObject expectedSubClass = new JsonObject();
 		expectedSubClass.addProperty("isWater", true);
 		expected.add("subClass", expectedSubClass);
+		expected.addProperty("pos", 824835047427L);
 		expected.addProperty("bot", 8999);
 		expected.addProperty("evil", "SQUIDS ARE EVIL!");
 
@@ -109,13 +117,16 @@ class FineGsonTest {
 		JsonObject testObjSubClass = new JsonObject();
 		testObjSubClass.addProperty("isWater", false);
 		testObj.add("subClass", testObjSubClass);
+		testObj.addProperty("pos", 824835047427L);
 		testObj.addProperty("bot", 9000);
 		testObj.addProperty("evil", "SQUIDS ARE STILL EVIL!");
 
 		FineGson fgson = new FineGson(new GsonBuilder().setPrettyPrinting().create());
-		fgson.registerTypeAdapter(TestClass.class, new TestClassTypeAdapter());
-		fgson.registerTypeAdapter(TestSubClass.class, new mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSubClassAdapter());
-		fgson.registerTypeAdapter(TestSuperClass.class, new mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSuperClassAdapter());
+		fgson.registerTypeAdapter(TestClass.class, TestClassTypeAdapter.class);
+		fgson.registerTypeAdapter(BlockPos.class, BlockPosTypeAdapter.class);
+		fgson.registerTypeAdapter(TestSubClass.class, mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSubClassAdapter.class);
+		fgson.registerTypeAdapter(TestSuperClass.class, mctcommon.json.FineGsonTest.TestClassTypeAdapter.TestSuperClassAdapter.class);
+
 		TestClass actual = (TestClass) fgson.deserialize(testObj, TestClass.class);
 
 		TestClass expected = new TestClass();
@@ -124,6 +135,7 @@ class FineGsonTest {
 		expected.subClass.isWater = false;
 		expected.bot = 9000;
 		expected.evil = "SQUIDS ARE STILL EVIL!";
+		expected.pos = new BlockPos(3, 3, 3);
 
 		assertEquals(expected, actual);
 	}
@@ -139,6 +151,24 @@ class FineGsonTest {
 		expected.add(TestSubClass.class);
 		expected.add(TestSuperClass.class);
 
+		assertEquals(expected, actual);
+	}
+
+	@Test
+	void testTargetClass() {
+		TestClassTypeAdapter adapter = new TestClassTypeAdapter();
+		Class<?> actual = adapter.getTargetClass();
+		Class<?> expected = TestClass.class;
+		assertEquals(expected, actual);
+	}
+
+	@Test
+	void testSuperAdapter() {
+		TestClassTypeAdapter adapter = new TestClassTypeAdapter();
+		FineGson fgson = new FineGson(new GsonBuilder().setPrettyPrinting().create());
+		fgson.registerTypeAdapter(TestClassTypeAdapter.class);
+		Class<? extends FineTypeAdapter> actual = adapter.getSuperTypeAdapter(fgson);
+		Class<? extends FineTypeAdapter> expected = TestSuperClassAdapter.class;
 		assertEquals(expected, actual);
 	}
 }
