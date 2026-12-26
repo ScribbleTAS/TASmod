@@ -45,6 +45,7 @@ import com.minecrafttas.tasmod.savestates.SavestateHandlerServer;
 import com.minecrafttas.tasmod.savestates.handlers.SavestateGuiHandlerServer;
 import com.minecrafttas.tasmod.savestates.handlers.SavestateResourcePackHandler;
 import com.minecrafttas.tasmod.savestates.storage.builtin.ClientMotionStorage;
+import com.minecrafttas.tasmod.savestates.storage.builtin.EnderDragonStorage;
 import com.minecrafttas.tasmod.savestates.storage.builtin.EntityAiTaskStorage;
 import com.minecrafttas.tasmod.savestates.storage.builtin.EntityStorage;
 import com.minecrafttas.tasmod.savestates.storage.builtin.KTRNGSeedStorage;
@@ -193,6 +194,7 @@ public class TASmod implements ModInitializer, EventServerStart, EventServerInit
 		testRegistry.register("TestSavestates");
 		testRegistry.register("TestUUID");
 		testRegistry.register("TestCreeperRNG");
+		testRegistry.register("TestDragonRNG");
 	}
 
 	@Override
@@ -285,6 +287,7 @@ public class TASmod implements ModInitializer, EventServerStart, EventServerInit
 				);
 		//@formatter:on
 		TASmodAPIRegistry.SAVESTATE_STORAGE.register(entityAiTaskStorage);
+		TASmodAPIRegistry.SAVESTATE_STORAGE.register(new EnderDragonStorage());
 	}
 
 	public static MinecraftServer getServerInstance() {

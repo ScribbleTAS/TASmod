@@ -194,6 +194,11 @@ public abstract class TestBase implements Registerable, EventBase, EventPlayerJo
 		return mc.getIntegratedServer().getEntityWorld();
 	}
 
+	protected World getWorld(int dimension) {
+		Minecraft mc = Minecraft.getMinecraft();
+		return mc.getIntegratedServer().getWorld(dimension);
+	}
+
 	protected void teleport(double x, double y, double z) {
 		teleport(x, y, z, 0, 0);
 	}
@@ -259,7 +264,11 @@ public abstract class TestBase implements Registerable, EventBase, EventPlayerJo
 	}
 
 	protected Entity getEntity(UUID uuid) {
-		for (Entity entity : getWorld().loadedEntityList) {
+		return getEntity(0, uuid);
+	}
+
+	protected Entity getEntity(int dimension, UUID uuid) {
+		for (Entity entity : getWorld(dimension).loadedEntityList) {
 			if (entity.getUniqueID().equals(uuid)) {
 				return entity;
 			}

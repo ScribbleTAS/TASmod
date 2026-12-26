@@ -74,6 +74,9 @@ public class KillTheRNGMonitor implements EventPlaybackServer.EventControllerSta
 
 			for (int j = 0; j < recordedCalls.size(); j++) {
 				RNGCall recordedCall = recordedCalls.get(j);
+				if (playbackCalls.size() <= j) {
+					break;
+				}
 				RNGCall playbackCall = playbackCalls.get(j);
 
 				if (!recordedCall.equals(playbackCall))
